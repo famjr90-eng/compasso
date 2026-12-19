@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Compasso</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#14171b">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Compasso">
+  <style>
+    html, body { margin: 0; height: 100%; background: #14171b; overflow: hidden; }
+    iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+  </style>
+</head>
+<body>
+  <iframe
+    src="https://script.google.com/macros/s/AKfycbwhVp9cZZLTMdmoCk-DjL4oManG3ZELiFaMaZM8_TGP6KZfk_NOVtkIszZzVUlQnpZBnw/exec"
+    allow="clipboard-read; clipboard-write; geolocation; microphone; camera"
+    title="Compasso"></iframe>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    }
+  </script>
+</body>
+</html>
