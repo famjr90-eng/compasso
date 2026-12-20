@@ -7,14 +7,6 @@
 <base target="_top">
 
 <meta charset="UTF-8">
-<title>Compasso</title>
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="theme-color" content="#14171b">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="Compasso">
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
@@ -1163,8 +1155,17 @@ td .tinytext { color:var(--sub);font-size:10px;margin-top:2px; }
 .lists-sheet{border-collapse:collapse;min-width:620px;width:100%;table-layout:fixed;font:400 8pt/1.25 Calibri,Carlito,Arial,sans-serif;color:#eaf0f2}
 .lists-sheet th,.lists-sheet td{height:var(--list-height);padding:0 5px;border:1px solid #46515a!important;font:400 8pt/14px Calibri,Carlito,Arial,sans-serif;vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lists-sheet th{background:#343f49;color:#e3f1f6;font-weight:700;text-transform:none;letter-spacing:0}
-.lists-sheet th.list-row-number,.lists-sheet td.list-row-number{width:33px;text-align:center;background:#303942!important;color:#aec0c7}
+.lists-sheet th.list-row-number,.lists-sheet td.list-row-number{width:52px;text-align:center;background:#303942!important;color:#aec0c7}
 .lists-sheet th.list-row-actions,.lists-sheet td.list-row-actions{width:76px;text-align:center}
+.list-row-grip{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;min-height:18px;border:0;border-radius:4px;background:transparent;color:#c5d8d0;font:700 10px Calibri,Carlito,Arial,sans-serif;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.list-row-grip .list-grip-icon{font-size:15px;line-height:1}
+.list-row-grip .list-grip-index{font-size:10px;min-width:12px}
+.list-row-grip:hover,.list-row-grip:focus-visible{background:#486c5b;color:#fff;outline:1px solid #a4dbc2}
+.lists-sheet tr.list-row-moving>td{outline:1px dashed #a4dbc2;outline-offset:-1px;filter:brightness(1.13)}
+.lists-sheet tr.list-row-moving>td.list-row-number{background:#3d6556!important}
+body.is-list-reordering{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
+body.is-list-reordering .list-row-grip{cursor:grabbing}
+
 .lists-sheet tbody tr:nth-child(even) td:not(.list-row-number){background:#293139}
 .lists-sheet tbody tr:nth-child(odd) td:not(.list-row-number){background:#242b32}
 .lists-sheet .list-tinted{background:var(--list-tint)!important;color:#172830!important}
@@ -1198,6 +1199,7 @@ td .tinytext { color:var(--sub);font-size:10px;margin-top:2px; }
  .lists-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
  .lists-sheet{min-width:max(520px,100%);font-size:8pt}
  .lists-sheet td,.lists-sheet th{height:22px;padding:2px 3px}
+ .list-row-grip{min-height:28px;font-size:11px}
  .lists-dialog{width:100%;max-height:94dvh}
 }
 
@@ -1309,50 +1311,6 @@ td .tinytext { color:var(--sub);font-size:10px;margin-top:2px; }
 </div>
 
 <div id="modal-root"></div><div id="list-modal-root"></div><div id="reason-root"></div><div id="habit-detail-root"></div><div id="toast-root"></div>
-
-<script>
-// ===== Conexão com o Apps Script (substitui google.script.run) =====
-// Mantém a mesma interface usada pelo restante do código.
-const COMPASSO_API_URL='https://script.google.com/macros/s/AKfycbwhVp9cZZLTMdmoCk-DjL4oManG3ZELiFaMaZM8_TGP6KZfk_NOVtkIszZzVUlQnpZBnw/exec';
-const COMPASSO_KEY_STORE='compasso_api_key';
-function compassoGetKey(){
- let key='';
- try{key=localStorage.getItem(COMPASSO_KEY_STORE)||'';}catch(e){}
- if(!key){
-  key=(prompt('Cole a chave secreta do Compasso (gerada no Apps Script):')||'').trim();
-  if(key){try{localStorage.setItem(COMPASSO_KEY_STORE,key);}catch(e){}}
- }
- return key;
-}
-function compassoForgetKey(){try{localStorage.removeItem(COMPASSO_KEY_STORE);}catch(e){}}
-function compassoRunner(onOk,onFail){
- const call=(fn,args)=>{
-  const key=compassoGetKey();
-  if(!key){onFail&&onFail(new Error('Informe a chave secreta para carregar os dados. Feche e abra o app novamente.'));return;}
-  fetch(COMPASSO_API_URL,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key,fn,args})})
-   .then(r=>r.json())
-   .then(res=>{
-    if(res&&res.ok){onOk&&onOk(res.data);return;}
-    const message=String(res&&res.error||'Erro desconhecido no servidor.');
-    if(message.startsWith('CHAVE_INVALIDA')){
-     compassoForgetKey();
-     alert('Chave inválida. O app vai recarregar e pedir a chave novamente.');
-     location.reload();return;
-    }
-    onFail&&onFail(new Error(message));
-   })
-   .catch(err=>onFail&&onFail(new Error('Sem conexão com o servidor. Verifique a internet e tente de novo. ('+(err&&err.message||err)+')')));
- };
- return {
-  withSuccessHandler:f=>compassoRunner(f,onFail),
-  withFailureHandler:f=>compassoRunner(onOk,f),
-  getAppData:()=>call('getAppData',[]),
-  applyChange:(...args)=>call('applyChange',args)
- };
-}
-window.google={script:{get run(){return compassoRunner(null,null);}}};
-if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
-</script>
 
 <script>
 
@@ -2818,7 +2776,7 @@ function renderLists(){
   const l=selected;
   const head=l.columns.map(c=>`<th style="min-width:180px"><button type="button" class="list-column-button" data-action="listDialog" data-kind="column" data-id="${escapeHtml(l.id)}" data-column="${escapeHtml(c.id)}" title="Renomear ou excluir coluna"><span>${escapeHtml(c.name)}</span><em>✎</em></button></th>`).join('');
   const cells=l.rows.map((row,i)=>{
-   return `<tr><td class="list-row-number">${i+1}</td>${l.columns.map(col=>{
+   return `<tr data-list-row="${escapeHtml(row.id)}"><td class="list-row-number"><button type="button" class="list-row-grip" data-list-grip="${escapeHtml(row.id)}" data-list="${escapeHtml(l.id)}" aria-label="Arrastar o item ${i+1} para outra posição" title="Clique ou toque e arraste para reordenar"><span class="list-grip-icon" aria-hidden="true">⠿</span><span class="list-grip-index">${i+1}</span></button></td>${l.columns.map(col=>{
     const cell=row.cells?.[col.id]||{text:'',color:''};
     const tint=listColorStyle(cell.color||row.color);
     const label=cell.text||'+ Escrever';
@@ -2826,10 +2784,64 @@ function renderLists(){
    }).join('')}<td class="list-row-actions"><button class="lists-action-btn" type="button" data-action="listDialog" data-kind="rowcolor" data-id="${escapeHtml(l.id)}" data-row="${escapeHtml(row.id)}" title="Colorir linha">🎨</button><button class="lists-action-btn" type="button" data-action="listRowDelete" data-id="${escapeHtml(l.id)}" data-row="${escapeHtml(row.id)}" title="Excluir linha">✕</button></td></tr>`;
   }).join('');
   const count=l.rows.length;
-  board=`<section class="lists-board"><div class="lists-board-head"><h2>${escapeHtml(l.name)}</h2><div class="actions"><button class="btn small" type="button" data-action="listDialog" data-kind="list" data-id="${escapeHtml(l.id)}">✎ Renomear</button><button class="btn small" type="button" data-action="listDialog" data-kind="column" data-id="${escapeHtml(l.id)}">＋ Coluna</button><button class="btn small primary" type="button" data-action="listRowAdd" data-id="${escapeHtml(l.id)}">＋ Linha</button></div></div><div class="lists-scroll"><table class="lists-sheet" style="min-width:${Math.max(520,l.columns.length*190+110)}px" aria-label="Lista ${escapeHtml(l.name)}"><colgroup><col style="width:33px">${l.columns.map(()=>'<col>').join('')}<col style="width:76px"></colgroup><thead><tr><th class="list-row-number">#</th>${head}<th class="list-row-actions">Opções</th></tr></thead><tbody>${cells||`<tr><td class="lists-empty" colspan="${l.columns.length+2}">Nenhuma linha. Clique em + Linha.</td></tr>`}</tbody></table></div><footer class="lists-footer"><span>${count} ${count===1?'linha':'linhas'} · ${l.columns.length} ${l.columns.length===1?'coluna':'colunas'}</span><button type="button" class="btn small danger" data-action="listDelete" data-id="${escapeHtml(l.id)}">Excluir lista</button></footer></section>`;
+  board=`<section class="lists-board"><div class="lists-board-head"><h2>${escapeHtml(l.name)}</h2><div class="actions"><button class="btn small" type="button" data-action="listDialog" data-kind="list" data-id="${escapeHtml(l.id)}">✎ Renomear</button><button class="btn small" type="button" data-action="listDialog" data-kind="column" data-id="${escapeHtml(l.id)}">＋ Coluna</button><button class="btn small primary" type="button" data-action="listRowAdd" data-id="${escapeHtml(l.id)}">＋ Linha</button></div></div><div class="lists-scroll"><table class="lists-sheet" style="min-width:${Math.max(520,l.columns.length*190+130)}px" aria-label="Lista ${escapeHtml(l.name)}"><colgroup><col style="width:52px">${l.columns.map(()=>'<col>').join('')}<col style="width:76px"></colgroup><thead><tr><th class="list-row-number">#</th>${head}<th class="list-row-actions">Opções</th></tr></thead><tbody data-list-rows="${escapeHtml(l.id)}">${cells||`<tr><td class="lists-empty" colspan="${l.columns.length+2}">Nenhuma linha. Clique em + Linha.</td></tr>`}</tbody></table></div><footer class="lists-footer"><span>${count} ${count===1?'linha':'linhas'} · ${l.columns.length} ${l.columns.length===1?'coluna':'colunas'}</span><button type="button" class="btn small danger" data-action="listDelete" data-id="${escapeHtml(l.id)}">Excluir lista</button></footer></section>`;
  }
- return `<div class="lists-page">${baseTop('Listas','Monte tabelas livres, adicione colunas para anotações e use cores para organizar.',`<button class="btn primary" type="button" data-action="listDialog" data-kind="list">＋ Nova lista</button>`)}<div class="lists-toolbar"><div class="lists-select" aria-label="Escolher lista">${selector}</div>${items.length?`<span class="muted">${items.length} lista(s)</span>`:''}</div>${board}<p class="lists-hint">Clique em qualquer célula para inserir textos ou anotações longas. No celular, arraste a tabela para os lados para ver as outras colunas. O ícone 🎨 aplica uma cor à linha; dentro de cada célula você pode definir uma cor própria. Os dados são salvos no JSON do Compasso e acompanham o backup.</p></div>`;
+ return `<div class="lists-page">${baseTop('Listas','Monte tabelas livres, adicione colunas para anotações e use cores para organizar. Arraste as linhas para ordenar.',`<button class="btn primary" type="button" data-action="listDialog" data-kind="list">＋ Nova lista</button>`)}<div class="lists-toolbar"><div class="lists-select" aria-label="Escolher lista">${selector}</div>${items.length?`<span class="muted">${items.length} lista(s)</span>`:''}</div>${board}<p class="lists-hint">Para reordenar, clique ou toque no ícone ⠿ à esquerda de cada item e arraste-o para a posição desejada. A ordem é salva automaticamente. Clique em qualquer célula para inserir textos ou anotações longas. No celular, arraste a tabela para os lados para ver as outras colunas. O ícone 🎨 aplica uma cor à linha; dentro de cada célula você pode definir uma cor própria. Os dados são salvos no JSON do Compasso e acompanham o backup.</p></div>`;
 }
+// COMPASSO V22 — Arrastar linhas da aba Listas (mouse, caneta e toque).
+// Inicia somente no ícone ⠿: clicar nas células continua abrindo a edição;
+// deslizar horizontalmente sobre as demais células continua rolando a tabela.
+let listRowDrag=null;
+function beginListRowDrag(ev){
+ const handle=ev.target.closest?.('.list-row-grip[data-list-grip]');
+ if(!handle||state.view!=='lists'||state.busy||ev.button!==0||listRowDrag)return;
+ const row=handle.closest('tr[data-list-row]');
+ const tbody=row?.parentElement;
+ if(!tbody?.hasAttribute('data-list-rows')||tbody.dataset.listRows!==handle.dataset.list)return;
+ listRowDrag={pointerId:ev.pointerId,listId:handle.dataset.list,row,tbody,originId:row.dataset.listRow,
+  x:ev.clientX,y:ev.clientY,moved:false,active:false};
+ // Captura no contêiner estável; a linha pode trocar de posição durante o arraste.
+ const anchor=document.getElementById('main');
+ try{anchor?.setPointerCapture?.(ev.pointerId)}catch(_){}
+ if(ev.cancelable)ev.preventDefault();
+}
+function updateListRowDrag(ev){
+ const ctx=listRowDrag;
+ if(!ctx||ctx.pointerId!==ev.pointerId)return;
+ if(!ctx.active&&Math.hypot(ev.clientX-ctx.x,ev.clientY-ctx.y)<5)return;
+ if(!ctx.active){ctx.active=true;ctx.row.classList.add('list-row-moving');document.body.classList.add('is-list-reordering')}
+ if(ev.cancelable)ev.preventDefault();
+ const target=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('tr[data-list-row]');
+ if(target&&target!==ctx.row&&target.parentElement===ctx.tbody){
+  const r=target.getBoundingClientRect();
+  ctx.tbody.insertBefore(ctx.row,ev.clientY<r.top+r.height/2?target:target.nextSibling);
+  ctx.moved=true;
+ }
+ // Ajusta a rolagem vertical quando há muitos itens (sem interferir no scroll horizontal).
+ const margin=45,edge=ev.clientY<margin?-16:ev.clientY>window.innerHeight-margin?16:0;
+ if(edge&&ctx.active)window.scrollBy(0,edge);
+}
+function finishListRowDrag(ev,cancelled){
+ const ctx=listRowDrag;
+ if(!ctx||ctx.pointerId!==ev.pointerId)return;
+ listRowDrag=null;
+ ctx.row.classList.remove('list-row-moving');
+ document.body.classList.remove('is-list-reordering');
+ try{document.getElementById('main')?.releasePointerCapture?.(ev.pointerId)}catch(_){}
+ if(cancelled){if(ctx.moved)render();return}
+ if(!ctx.moved)return;
+ const ids=Array.from(ctx.tbody.querySelectorAll(':scope > tr[data-list-row]')).map(row=>row.dataset.listRow);
+ const original=listById(ctx.listId)?.rows.map(row=>row.id)||[];
+ if(ids.length!==original.length||new Set(ids).size!==ids.length||ids.some(id=>!original.includes(id))){render();toast('Não foi possível validar a nova ordem.',true);return}
+ if(ids.every((id,i)=>id===original[i])){render();return}
+ // O banco aplica a permutação de forma atômica, preservando textos, notas e cores.
+ remote('list.row.reorder',{listId:ctx.listId,ids});
+}
+document.addEventListener('pointerdown',beginListRowDrag);
+document.addEventListener('pointermove',updateListRowDrag);
+document.addEventListener('pointerup',ev=>finishListRowDrag(ev,false));
+document.addEventListener('pointercancel',ev=>finishListRowDrag(ev,true));
+
 function closeListDialog(){document.getElementById('list-modal-root')?.replaceChildren();}
 function listColorOptions(current){return `<div class="lists-colors">${LIST_COLORS.map(([color,label])=>`<label class="lists-color-choice ${color?'':'color-none'}" style="${color?'background:'+color:''}" title="${escapeHtml(label)}"><input type="radio" name="color" value="${color}" ${current===color?'checked':''}><span>${color?'':'Sem cor'}</span>${current===color?'<b>✓</b>':''}</label>`).join('')}</div>`;}
 function openListDialog(kind,listId='',rowId='',columnId=''){
@@ -2862,7 +2874,7 @@ function submitListDialog(form){
  remote(operation,p);
 }
 
-function renderData(){return baseTop('Dados e backup','Seus registros não dependem mais da planilha.',`<button class="btn primary" data-action="export">↓ Exportar JSON</button>`)+`<div class="two"><section class="stack"><div class="card"><h2>Banco de dados do aplicativo</h2><p class="section-desc">Os dados são armazenados em formato JSON comprimido nas propriedades deste projeto do Google Apps Script. Não utiliza Google Planilhas nem exige acesso ao Google Drive.</p><div class="metrics" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0"><div><strong style="font-size:25px">${db().categories.length}</strong><div class="muted">Categorias</div></div><div><strong style="font-size:25px">${db().habits.length}</strong><div class="muted">Hábitos</div></div><div><strong style="font-size:25px">${db().tasks.length}</strong><div class="muted">Tarefas</div></div><div><strong style="font-size:25px">${Object.values(db().logs||{}).reduce((n,v)=>n+Object.keys(v).length,0)}</strong><div class="muted">Registros diários</div></div></div></div><div class="card"><h2>Exportar backup</h2><p class="section-desc">Baixa um arquivo .json com categorias, hábitos, tarefas, anotações diárias, histórico de pendências e quadros de horários, inclusive os dias personalizados e as tabelas da aba Listas. Guarde um backup periodicamente.</p><button class="btn" style="margin-top:15px" data-action="export">↓ Baixar arquivo JSON</button></div></section><section class="stack"><div class="card"><h2>Importar backup JSON</h2><p class="section-desc">Você pode importar um backup JSON do Compasso, inclusive de versões antigas. A migração preserva o histórico e incorpora a ordenação compartilhada de segunda a sexta. Os hábitos não possuem categorias; as categorias das tarefas são preservadas.</p><div class="notice warn" style="margin-top:16px">A importação <b>substitui todos os dados atuais</b>. Faça um backup antes de importar outro arquivo.</div><div class="field" style="margin-top:15px"><label>Selecione um JSON do Compasso</label><input type="file" id="jsonImport" accept="application/json,.json"></div><button class="btn primary" style="margin-top:15px" data-action="import">Importar e substituir dados</button></div><div class="card"><h2>Privacidade e acesso</h2><p class="section-desc">O aplicativo instalado acessa o Apps Script com uma <b>chave secreta</b> guardada neste aparelho. Sem a chave, o servidor recusa qualquer leitura ou alteração. Não compartilhe a chave; se ela vazar, gere outra no editor (gerarChaveCompasso) e informe a nova no app.</p></div></section></div>`}
+function renderData(){return baseTop('Dados e backup','Seus registros não dependem mais da planilha.',`<button class="btn primary" data-action="export">↓ Exportar JSON</button>`)+`<div class="two"><section class="stack"><div class="card"><h2>Banco de dados do aplicativo</h2><p class="section-desc">Os dados são armazenados em formato JSON comprimido nas propriedades deste projeto do Google Apps Script. Não utiliza Google Planilhas nem exige acesso ao Google Drive.</p><div class="metrics" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0"><div><strong style="font-size:25px">${db().categories.length}</strong><div class="muted">Categorias</div></div><div><strong style="font-size:25px">${db().habits.length}</strong><div class="muted">Hábitos</div></div><div><strong style="font-size:25px">${db().tasks.length}</strong><div class="muted">Tarefas</div></div><div><strong style="font-size:25px">${Object.values(db().logs||{}).reduce((n,v)=>n+Object.keys(v).length,0)}</strong><div class="muted">Registros diários</div></div></div></div><div class="card"><h2>Exportar backup</h2><p class="section-desc">Baixa um arquivo .json com categorias, hábitos, tarefas, anotações diárias, histórico de pendências e quadros de horários, inclusive os dias personalizados e as tabelas da aba Listas. Guarde um backup periodicamente.</p><button class="btn" style="margin-top:15px" data-action="export">↓ Baixar arquivo JSON</button></div></section><section class="stack"><div class="card"><h2>Importar backup JSON</h2><p class="section-desc">Você pode importar um backup JSON do Compasso, inclusive de versões antigas. A migração preserva o histórico e incorpora a ordenação compartilhada de segunda a sexta. Os hábitos não possuem categorias; as categorias das tarefas são preservadas.</p><div class="notice warn" style="margin-top:16px">A importação <b>substitui todos os dados atuais</b>. Faça um backup antes de importar outro arquivo.</div><div class="field" style="margin-top:15px"><label>Selecione um JSON do Compasso</label><input type="file" id="jsonImport" accept="application/json,.json"></div><button class="btn primary" style="margin-top:15px" data-action="import">Importar e substituir dados</button></div><div class="card"><h2>Privacidade e acesso</h2><p class="section-desc">Ao publicar o aplicativo, configure <b>Executar como: Eu</b> e <b>Quem pode acessar: Somente eu</b>. Os dados são armazenados no projeto Apps Script, e não ficam automaticamente sincronizados com a planilha.</p></div></section></div>`}
 
 function categoryOptions(v){return `<option value="">Sem categoria</option>`+db().categories.slice().sort(byName).map(c=>`<option value="${c.id}" ${v===c.id?'selected':''}>${escapeHtml(c.name)}</option>`).join('')}
 
@@ -2905,7 +2917,7 @@ function closeModal(){state.openCategoryId=null;document.getElementById('modal-r
 
 function toast(msg,error){const el=document.getElementById('toast-root');el.innerHTML=`<div class="toast ${error?'bad':''}">${escapeHtml(msg)}</div>`;setTimeout(()=>{if(el.textContent===msg)el.innerHTML=''},4500)}
 
-function remote(operation,payload){if(noteSaving||noteDirty.size){pendingRemote={operation,payload};flushNoteSave();return;}if(state.busy)return;state.busy=true;document.body.style.cursor='progress';google.script.run.withSuccessHandler(result=>{state.busy=false;document.body.style.cursor='';state.data=result;if(operation==='list.create')state.openListId=result.lists?.[result.lists.length-1]?.id||'';const categoryToReopen=state.openCategoryId;closeModal();closeListDialog();render();if(state.detailHabitId)refreshHabitDetail();if(categoryToReopen!==null)openCategoryTasks(categoryToReopen);toast('Alterações salvas com sucesso.');if(noteDirty.size)scheduleNoteSave(true);}).withFailureHandler(err=>{state.busy=false;document.body.style.cursor='';const message=err?.message||String(err);toast(message,true);if(operation==='schedule.save'&&(message.includes('SOBREPOSIÇÃO')||message.includes('HORÁRIO INVÁLIDO')))showScheduleInlineError(message);if(String(message).includes('CONFLITO'))reload();else if(state.view==='ordering')render();if(noteDirty.size)scheduleNoteSave(true);}).applyChange(operation,payload,db().revision)}
+function remote(operation,payload){if(noteSaving||noteDirty.size){pendingRemote={operation,payload};flushNoteSave();return;}if(state.busy)return;state.busy=true;document.body.style.cursor='progress';google.script.run.withSuccessHandler(result=>{state.busy=false;document.body.style.cursor='';state.data=result;if(operation==='list.create')state.openListId=result.lists?.[result.lists.length-1]?.id||'';const categoryToReopen=state.openCategoryId;closeModal();closeListDialog();render();if(state.detailHabitId)refreshHabitDetail();if(categoryToReopen!==null)openCategoryTasks(categoryToReopen);toast('Alterações salvas com sucesso.');if(noteDirty.size)scheduleNoteSave(true);}).withFailureHandler(err=>{state.busy=false;document.body.style.cursor='';const message=err?.message||String(err);toast(message,true);if(operation==='schedule.save'&&(message.includes('SOBREPOSIÇÃO')||message.includes('HORÁRIO INVÁLIDO')))showScheduleInlineError(message);if(String(message).includes('CONFLITO'))reload();else if(state.view==='ordering'||state.view==='lists')render();if(noteDirty.size)scheduleNoteSave(true);}).applyChange(operation,payload,db().revision)}
 
 function reload(){google.script.run.withSuccessHandler(result=>{state.data=result;render()}).withFailureHandler(err=>toast(err.message,true)).getAppData()}
 
